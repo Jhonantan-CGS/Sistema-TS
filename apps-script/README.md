@@ -66,6 +66,6 @@ Configure estas propriedades no projeto do histórico.
 
 - `PTA_FOLDER_IDS` recebe os IDs das pastas, separados por vírgula. O padrão de produção é `1aKAJijb3sfSt4Ym3aVfbOFUmGV4GGKCj,1gxFrsqlASdFENKWhxgmO6bbD5PLblBqY`.
 - `PTA_APPROVERS` recebe os e-mails corporativos dos responsáveis pela aprovação, separados por vírgula. Cada responsável também precisa de edição no Drive.
-- Depois de validar a implantação, preencha `historyUrl` em `assets/history-config.js` com a URL `/exec` do histórico e publique o frontend.
+- Depois de validar a implantação, atualize os links em `historico.html` com a URL `/exec` do histórico e publique o frontend.
 
 Valide primeiro com uma pasta de homologação e cópias de PDFs. Confira o login com uma conta do domínio, a listagem com permissão de leitura, a atualização com permissão de edição e a aprovação com um responsável habilitado.
