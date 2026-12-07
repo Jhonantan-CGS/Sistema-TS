@@ -64,7 +64,7 @@ O projeto separado em `pta-history/` usa o Google Workspace e executa com a cont
 
 Configure estas propriedades no projeto do histórico.
 
-- `PTA_FOLDER_IDS` recebe os IDs das pastas, separados por vírgula. Em produção use `1aKAJijb3sfSt4Ym3aVfbOFUmGV4GGKCj,1gxFrsqlASdFENKWhxgmO6bbD5PLblBqY`.
+- `PTA_FOLDER_IDS` recebe os IDs das pastas, separados por vírgula. O padrão de produção é `1aKAJijb3sfSt4Ym3aVfbOFUmGV4GGKCj,1gxFrsqlASdFENKWhxgmO6bbD5PLblBqY`.
 - `PTA_APPROVERS` recebe os e-mails corporativos dos responsáveis pela aprovação, separados por vírgula. Cada responsável também precisa de edição no Drive.
 - Depois de validar a implantação, preencha `historyUrl` em `assets/history-config.js` com a URL `/exec` do histórico e publique o frontend.
 

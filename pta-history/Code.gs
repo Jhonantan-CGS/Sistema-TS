@@ -2,10 +2,10 @@ const ORDER_FIELDS = 'id,name,parents,trashed,mimeType,webViewLink,createdTime,h
 const PDF_TYPE = 'application/pdf';
 
 // pdf-lib uses this callback while yielding during parsing.
-function setTimeout(callback, delay) {
+const setTimeout = (callback, delay) => {
   if (delay > 0) Utilities.sleep(delay);
   callback();
-}
+};
 
 function doGet() {
   identity_();
@@ -19,7 +19,8 @@ function identity_() {
 }
 
 function folders_() {
-  const value = PropertiesService.getScriptProperties().getProperty('PTA_FOLDER_IDS') || '';
+  const value = PropertiesService.getScriptProperties().getProperty('PTA_FOLDER_IDS') ||
+    '1aKAJijb3sfSt4Ym3aVfbOFUmGV4KCj,1gxFrsqlASdFENKWhxgmO6bbD5PLblBqY';
   const ids = value.split(',').map(id => id.trim()).filter(id => /^[\w-]+$/.test(id));
   if (!ids.length) throw new Error('As pastas de PTA precisam ser configuradas.');
   return ids;

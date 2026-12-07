@@ -1,5 +1,3 @@
-// Set this to the domain-restricted PTA history web app URL after deployment.
-const historyUrl = '';
-if (/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(historyUrl)) {
-  window.location.replace(historyUrl);
-}
+// Corporate Apps Script deployment for the PTA order history.
+const historyUrl = 'https://script.google.com/a/macros/cysy.com.br/s/AKfycbwKpVtxsEP5AFm1A4ecTwnqgHtoYAOfjcPBCvKM6GpC17koxMgNsW_LBiCcrC-j0HRo6w/exec';
+window.location.replace(historyUrl);
