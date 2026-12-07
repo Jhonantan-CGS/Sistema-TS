@@ -190,7 +190,13 @@ function handleSavePdf(body) {
             fileUrl,
             APP_VERSION
         ];
-        sheet.appendRow(row);
+        const rowNumber = sheet.getLastRow() + 1;
+        if (rowNumber > sheet.getMaxRows()) {
+            sheet.insertRowsAfter(sheet.getMaxRows(), 1);
+        }
+        sheet.getRange(rowNumber, row.length).setNumberFormat('@');
+        sheet.getRange(rowNumber, 1, 1, row.length).setValues([row]);
+        SpreadsheetApp.flush();
 
         return jsonResponse({
             status: 'success',
