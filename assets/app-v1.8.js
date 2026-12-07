@@ -21,6 +21,68 @@ const checklistItems = [
 ];
 
 const savedSigns = Object.create(null);
+const signedIdentities = new Map();
+const photoLabels = [
+  ['foto_inicio', 'Início do trabalho'],
+  ['foto_decorrer', 'Decorrer do trabalho'],
+  ['foto_fim', 'Fim do trabalho'],
+  ['foto_extra', 'Extra'],
+];
+
+function signerIdentity(id) {
+  if (id === 'emissor' || id === 'sup') return $('f_nome_' + id).value.trim();
+  const worker = id.slice(2);
+  return JSON.stringify([$('w_nome_' + worker).value.trim(), $('w_cpf_' + worker).value.trim()]);
+}
+
+function validateSignerIdentities() {
+  for (const id of Object.keys(savedSigns)) {
+    if (signedIdentities.get(id) === signerIdentity(id)) continue;
+    delete savedSigns[id];
+    signedIdentities.delete(id);
+    const preview = $('img_sign_' + id);
+    preview.removeAttribute('src');
+    preview.classList.remove('visible');
+    toast('A identificação do signatário mudou. Colete a assinatura novamente.');
+    return false;
+  }
+  return true;
+}
+
+function initializePhotoPreviews() {
+  for (const [id, label] of photoLabels) {
+    const input = $(id);
+    const preview = document.createElement('img');
+    preview.alt = label;
+    preview.width = 180;
+    preview.hidden = true;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn';
+    remove.textContent = 'Remover foto';
+    remove.hidden = true;
+    let url;
+    const refresh = () => {
+      if (url) URL.revokeObjectURL(url);
+      const file = input.files[0];
+      preview.hidden = remove.hidden = !file;
+      if (file) {
+        url = URL.createObjectURL(file);
+        preview.src = url;
+      } else {
+        url = undefined;
+        preview.removeAttribute('src');
+      }
+    };
+    input.after(preview, remove);
+    input.addEventListener('change', refresh);
+    remove.addEventListener('click', () => {
+      input.value = '';
+      refresh();
+      input.focus();
+    });
+  }
+}
 const workers = [];
 let workerSeq = 0;
 let activeSignId = '';
@@ -117,7 +179,7 @@ function addWorker() {
       <div class="wg-span-3">
         <label class="field-label" for="w_nr35_${id}">NR-35 válido?</label>
         <select id="w_nr35_${id}" required>
-          <option value="">Selecione</option><option>Sim</option><option>Não</option>
+          <option value="">Selecione</option><option>Sim</option><option>Não</option><option>Não informado</option>
         </select>
       </div>
       <div class="wg-span-3">
@@ -142,6 +204,7 @@ function removeWorker(id) {
   if (index >= 0) workers.splice(index, 1);
   $(`worker_${id}`)?.remove();
   delete savedSigns[`w_${id}`];
+  signedIdentities.delete(`w_${id}`);
   refreshRemoveButtons();
 }
 
@@ -205,6 +268,7 @@ function saveSignature() {
   }
   const data = canvas.toDataURL('image/png');
   savedSigns[activeSignId] = data;
+  signedIdentities.set(activeSignId, signerIdentity(activeSignId));
   const preview = $(`img_sign_${activeSignId}`);
   if (preview) {
     preview.src = data;
@@ -409,6 +473,7 @@ function validateForm() {
     toast('Selecione pelo menos um EPC.');
     return false;
   }
+  if (!validateSignerIdentities()) return false;
   if (!savedSigns.emissor || !savedSigns.sup) {
     toast('As assinaturas do emissor e do supervisor são obrigatórias.');
     return false;
@@ -564,6 +629,33 @@ async function renderPdf() {
   signatureEntries.push({ label: $('f_nome_sup').value, caption: 'Supervisor de Área', data: savedSigns.sup });
   y = drawSignatureBoxes(pdf, y, signatureEntries);
 
+  for (const [id, label] of photoLabels) {
+    const file = $(id).files[0];
+    if (!file) continue;
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = () => reject(new Error('Não foi possível ler a imagem: ' + label));
+        img.src = url;
+      });
+      const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      pdf.addPage();
+      pdfBrandHeader(pdf);
+      pdf.setFontSize(12);
+      pdf.text(pdfSafe('8. Registro fotográfico — ' + label), margin, 35);
+      const fit = Math.min((pageWidth - 2 * margin) / canvas.width, (pageHeight - 55) / canvas.height);
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.85), 'JPEG', margin, 42, canvas.width * fit, canvas.height * fit);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   const pageCount = pdf.internal.getNumberOfPages();
   for (let i = 1; i <= pageCount; i += 1) {
     pdf.setPage(i);
@@ -633,6 +725,7 @@ async function generatePdf(action) {
 
 document.addEventListener('DOMContentLoaded', () => {
   initializeDates();
+  initializePhotoPreviews();
   renderChecklist();
   addWorker();
   $('btnAddWorker').addEventListener('click', addWorker);
