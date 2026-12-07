@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base target="_blank">
+<style>
+body{margin:2rem auto;padding:0 1rem;max-width:52rem;font:1rem system-ui;color:#17283d;background:#f5f8fb}
+li,form{background:white;padding:1rem;border:1px solid #cad6e2;border-radius:.5rem;margin:.5rem 0}
+ul{padding:0;list-style:none} label,textarea{display:block;margin:.6rem 0} button,input,select,textarea{font:inherit}
+textarea{width:100%;box-sizing:border-box} a,button{margin-right:.5rem} button{cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Ordens realizadas</h1>
+<label for="search">Buscar por local, nome ou data</label>
+<input id="search" type="search"> <button id="refresh" type="button">Atualizar</button>
+<p id="status" role="status"></p>
+<ul id="orders"></ul>
+<form id="edit" hidden>
+<h2 id="selected"></h2>
+<label>Tipo <select id="type"><option>Observação</option><option>Foto</option><option>Trabalho</option><option>Equipamento</option></select></label>
+<label>Data <input id="date" type="date" required></label>
+<label>Descrição <textarea id="description" required maxlength="4000" rows="5"></textarea></label>
+<label>Fotos (até quatro) <input id="photos" type="file" accept="image/*" multiple></label>
+<div id="approval" hidden>
+<label>Validade até (horário de Brasília) <input id="until" type="datetime-local"></label>
+<label><input id="approve" type="checkbox"> Aprovo a atividade ou o equipamento descrito neste complemento.</label>
+</div>
+<button id="save">Gravar complemento</button>
+<p id="result" role="status"></p>
+</form>
+<script>
+const get = id => document.getElementById(id);
+const rpc = (method, ...args) => new Promise((resolve,reject) =>
+  google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
+let orders = [];
+let selected;
+let operation;
+let pending;
+const filterText = value => value.replace(/_/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function render() {
+  const query = filterText(get('search').value.trim());
+  const matches = orders.filter(order => filterText(order.name + ' ' + order.date.slice(0,10) + ' ' +
+    new Date(order.date).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})).includes(query));
+  get('orders').replaceChildren(...matches.map(order => {
+    const row = document.createElement('li');
+    const link = document.createElement('a');
+    link.textContent = order.name;
+    link.href = order.url || 'https://drive.google.com/open?id=' + encodeURIComponent(order.id);
+    link.rel = 'noopener';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.disabled = !order.editable;
+    button.textContent = 'Adicionar complemento';
+    button.onclick = () => {
+      if (get('save').disabled) return;
+      if (selected && selected.id !== order.id && !confirm('Descartar o complemento aberto?')) return;
+      if (!selected || selected.id !== order.id) {
+        get('edit').reset();
+        operation = crypto.randomUUID();
+        pending = undefined;
+      }
+      selected = order;
+      get('selected').textContent = order.name;
+      get('result').textContent = '';
+      get('edit').hidden = false;
+      updateApproval();
+      get('edit').scrollIntoView();
+    };
+    row.append(link, button);
+    return row;
+  }));
+  get('status').textContent = matches.length ? matches.length + ' ordens' : 'Nenhuma ordem encontrada.';
+}
+async function refresh() {
+  get('status').textContent = 'Consultando Drive…';
+  try {
+    orders = await rpc('listOrders');
+    render();
+  } catch (error) { get('status').textContent = error.message; }
+}
+function updateApproval() {
+  const required = ['Trabalho','Equipamento'].includes(get('type').value);
+  get('approval').hidden = !required;
+  get('until').required = get('approve').required = required;
+}
+async function encode(file) {
+  const image = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1100 / Math.max(image.width,image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL('image/jpeg',.75).split(',')[1];
+  } finally { image.close(); }
+}
+get('search').oninput = render;
+get('refresh').onclick = refresh;
+get('type').onchange = updateApproval;
+get('edit').oninput = () => { if (pending) { pending = undefined; operation = crypto.randomUUID(); } };
+get('edit').onsubmit = async event => {
+  event.preventDefault();
+  const files = Array.from(get('photos').files);
+  if (files.length > 4) { get('result').textContent = 'Selecione até quatro fotos.'; return; }
+  get('save').disabled = true;
+  const inputs = [...get('edit').querySelectorAll('input,textarea,select')];
+  inputs.forEach(input => input.disabled = true);
+  get('result').textContent = 'Gravando…';
+  try {
+    const photos = pending?.photos || await Promise.all(files.map(encode));
+    pending = {id:selected.id, revision:selected.revision, operation, photos, date:get('date').value,
+      type:get('type').value, description:get('description').value, until:get('until').value, approve:get('approve').checked};
+    const result = await rpc('addComplement',pending);
+    get('edit').reset();
+    get('edit').hidden = true;
+    selected = pending = undefined;
+    await refresh();
+    get('status').textContent = 'Complemento gravado. Abra a ordem para ver o PDF.';
+  } catch (error) { get('result').textContent = error.message; }
+  finally { get('save').disabled = false; inputs.forEach(input => input.disabled = false); }
+};
+refresh();
+</script>
+</body>
+</html>

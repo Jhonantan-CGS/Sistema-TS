@@ -1,7 +1,7 @@
 /* Sistema-TS — Service Worker v2.1.1
    Nunca limpa IndexedDB nem dados locais do usuário.
    Apenas caches próprios (sistema-ts-*) são removidos ao ativar. */
-const CACHE_NAME = 'sistema-ts-v2.1.2';
+const CACHE_NAME = 'sistema-ts-v2.1.3';
 const CORE_ASSETS = [
   './',
   './index.html',
