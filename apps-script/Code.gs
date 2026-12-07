@@ -11,7 +11,7 @@
    - Logs sanitizados
    ============================================ */
 
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 const APP_NAME = 'PTA NR-35 GRUPO SRF';
 const ALLOWED_ACTIONS = ['SAVE_PDF', 'AI_NR35_RISKS', 'AI_NR35_RESCUE', 'FORMALIZATION_SAVE', 'FORMALIZATION_LIST', 'FORMALIZATION_GET', 'FORMALIZATION_UPLOAD_DOC', 'FORMALIZATION_DOC_GET', 'FORMALIZATION_SEND', 'FORMALIZATION_SEND_STATUS', 'FORMALIZATION_RESPONSE'];
 const MAX_FIELD_LENGTH = 5000;
@@ -30,8 +30,7 @@ function doGet(e) {
         status: 'success',
         service: APP_NAME,
         version: APP_VERSION,
-        aiConfigured: !!(aiKey && aiKey.length > 10),
-        authConfigured: !!(props.getProperty('FORMALIZATION_ACCESS_KEY') && props.getProperty('FORMALIZATION_ACCESS_KEY').length >= 8)
+        aiConfigured: !!(aiKey && aiKey.length > 10)
     })).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -53,27 +52,27 @@ function doPost(e) {
 
         switch (action) {
             case 'SAVE_PDF':
-                return requireAccessKey_(body, function() { return handleSavePdf(body); });
+                return handleSavePdf(body);
             case 'AI_NR35_RISKS':
-                return requireAccessKey_(body, function() { return handleAiRisks(body); });
+                return handleAiRisks(body);
             case 'AI_NR35_RESCUE':
-                return requireAccessKey_(body, function() { return handleAiRescue(body); });
+                return handleAiRescue(body);
             case 'FORMALIZATION_SAVE':
-                return requireAccessKey_(body, function() { return handleFormalizationSave(body); });
+                return handleFormalizationSave(body);
             case 'FORMALIZATION_LIST':
-                return requireAccessKey_(body, function() { return handleFormalizationList(body); });
+                return handleFormalizationList(body);
             case 'FORMALIZATION_GET':
-                return requireAccessKey_(body, function() { return handleFormalizationGet(body); });
+                return handleFormalizationGet(body);
             case 'FORMALIZATION_UPLOAD_DOC':
-                return requireAccessKey_(body, function() { return handleFormalizationUploadDoc(body); });
+                return handleFormalizationUploadDoc(body);
             case 'FORMALIZATION_DOC_GET':
-                return requireAccessKey_(body, function() { return handleFormalizationDocGet(body); });
+                return handleFormalizationDocGet(body);
             case 'FORMALIZATION_SEND':
-                return requireAccessKey_(body, function() { return handleFormalizationSend(body); });
+                return handleFormalizationSend(body);
             case 'FORMALIZATION_SEND_STATUS':
-                return requireAccessKey_(body, function() { return handleFormalizationSendStatus(body); });
+                return handleFormalizationSendStatus(body);
             case 'FORMALIZATION_RESPONSE':
-                return requireAccessKey_(body, function() { return handleFormalizationResponse(body); });
+                return handleFormalizationResponse(body);
             default:
                 return jsonResponse({ status: 'error', message: 'Ação não implementada.' }, 400);
         }
@@ -369,45 +368,6 @@ function getOrCreateFolder_(folderName) {
     }
     const folder = DriveApp.createFolder(folderName);
     return folder;
-}
-
-/* ============================================
-   Autorização por chave de acesso (servidor)
-   A chave vive somente em Script Properties e é
-   validada a cada requisição protegida. Ela não é
-   um segredo de frontend: não está no código-fonte.
-   ============================================ */
-
-function requireAccessKey_(body, handler) {
-    const props = PropertiesService.getScriptProperties();
-    const expected = props.getProperty('FORMALIZATION_ACCESS_KEY');
-    if (!expected || expected.length < 8) {
-        return jsonResponse({
-            status: 'error',
-            code: 'authorization_not_configured',
-            message: 'Acesso não configurado no servidor. O administrador deve definir FORMALIZATION_ACCESS_KEY nas Propriedades do Script (mínimo 8 caracteres).'
-        }, 503);
-    }
-    const provided = body && body.accessKey ? String(body.accessKey) : '';
-    if (!provided || !constantTimeEquals_(provided, expected)) {
-        return jsonResponse({
-            status: 'error',
-            code: 'authorization_required',
-            message: 'Chave de acesso ausente ou inválida. Informe a chave configurada no servidor.'
-        }, 401);
-    }
-    return handler();
-}
-
-function constantTimeEquals_(a, b) {
-    const x = String(a);
-    const y = String(b);
-    if (x.length !== y.length) return false;
-    let diff = 0;
-    for (let i = 0; i < x.length; i++) {
-        diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
-    }
-    return diff === 0;
 }
 
 function sha256Hex_(bytes) {

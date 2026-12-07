@@ -5,7 +5,6 @@
    - Dados reais do usuário; nada é inventado.
    - Rascunho local em IndexedDB; sistema no Sheets.
    - Envio somente após tela de revisão explícita.
-   - Chave de acesso via AppCore (nunca no código).
    ============================================ */
 
 const FORMALIZATION_VERSION = '2.0';
@@ -266,16 +265,12 @@ function listStateHtml(kind, detail) {
     </div></div>`;
   }
   if (kind === 'local') {
-    const noKey = !window.AppCore.hasKey();
     return `<div class="list-state list-state--offline"><div>
       <span class="state-icon" aria-hidden="true">💾</span>
-      <strong>${noKey ? 'Sessão sem chave de acesso.' : 'Sistema indisponível no momento.'}</strong>
-      <span>${noKey
-        ? 'Os rascunhos salvos neste dispositivo estão disponíveis abaixo. Informe a chave para consultar o sistema.'
-        : 'Exibindo apenas os dados salvos neste dispositivo. Tente novamente quando a conexão voltar.'}</span>
+      <strong>Sistema indisponível no momento.</strong>
+      <span>Exibindo apenas os dados salvos neste dispositivo. Tente novamente quando a conexão voltar.</span>
       <div class="actions" style="justify-content:center;margin-top:10px">
         <button type="button" class="btn btn-secondary btn-small" data-action="retry-list">Tentar novamente</button>
-        ${noKey ? '<button type="button" class="btn btn-primary btn-small" data-action="open-gate">Informar chave</button>' : ''}
       </div>
     </div></div>`;
   }
@@ -1953,12 +1948,6 @@ async function loadRecords(options = {}) {
     if (!state.records.some(item => item.id === record.id)) state.records.push(record);
   });
 
-  if (!window.AppCore.hasKey()) {
-    state.serverReachable = false;
-    state.listState = 'local';
-    renderList();
-    return;
-  }
   if (navigator.onLine === false) {
     state.serverReachable = false;
     state.listState = 'local';
@@ -1980,12 +1969,6 @@ async function loadRecords(options = {}) {
       return;
     } catch (error) {
       lastError = error;
-      if (error.code === 'authorization_required') {
-        state.serverReachable = false;
-        state.listState = state.records.length ? 'ready' : 'local';
-        renderList();
-        return;
-      }
     }
   }
 
@@ -2040,11 +2023,10 @@ async function openRecord(recordId) {
 
   if (!existing.stub) renderForm(existing);
 
-  if (!window.AppCore.hasKey() || navigator.onLine === false) {
+  if (navigator.onLine === false) {
     if (existing.stub) {
       state.currentId = null;
-      toastForm('Conecte-se ao sistema e informe a chave de acesso para abrir este registro.', 'error', 7000);
-      if (!window.AppCore.hasKey()) window.AppCore.openGate('Informe a chave para abrir o registro arquivado no sistema.');
+      toastForm('Conecte-se à internet para abrir este registro arquivado.', 'error', 7000);
     }
     return;
   }
@@ -2124,7 +2106,6 @@ function wireFormalizationEvents() {
     if (actionButton.dataset.action === 'retry-list') loadRecords();
     if (actionButton.dataset.action === 'new') newFormalizacao();
     if (actionButton.dataset.action === 'clear-filters') clearFilters();
-    if (actionButton.dataset.action === 'open-gate') window.AppCore.openGate('Informe a chave de acesso para consultar o sistema.');
   });
 
   $f('searchFormalizacao')?.addEventListener('input', renderList);
@@ -2191,8 +2172,6 @@ function wireFormalizationEvents() {
     toastForm('Conexão restabelecida. Atualizando a lista…');
     loadRecords();
   });
-
-  document.addEventListener('ptats:access-key', () => { loadRecords(); });
 }
 
 async function initFormalizacaoFrontend() {
@@ -2200,7 +2179,6 @@ async function initFormalizacaoFrontend() {
     console.error('[Formalização] AppCore não carregado.');
     return;
   }
-  window.AppCore.initGate();
   wireFormalizationEvents();
   try {
     state.db = await openDb();
@@ -2209,9 +2187,6 @@ async function initFormalizacaoFrontend() {
     toastForm('Armazenamento local indisponível. Os rascunhos não serão salvos neste dispositivo.', 'error', 8000);
   }
   await loadRecords();
-  if (!window.AppCore.hasKey()) {
-    window.AppCore.openGate('Informe a chave de acesso configurada pelo administrador. Ela não fica salva no código e vale apenas para esta sessão.');
-  }
 }
 
 document.addEventListener('DOMContentLoaded', initFormalizacaoFrontend);

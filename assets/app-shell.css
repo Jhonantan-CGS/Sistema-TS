@@ -518,41 +518,6 @@ textarea { resize: vertical; }
   margin-top: 16px;
 }
 
-/* ---------- Portão de acesso ---------- */
-.gate {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(7, 11, 9, 0.88);
-  backdrop-filter: blur(4px);
-}
-.gate[hidden] { display: none !important; }
-.gate-card {
-  width: min(440px, 100%);
-  background: var(--surface);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-card);
-  padding: 26px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-}
-.gate-card .gate-emblem {
-  width: 56px; height: 56px;
-  display: grid; place-items: center;
-  border-radius: 12px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  margin-bottom: 14px;
-}
-.gate-card h2 { margin: 0 0 6px; font-size: 20px; }
-.gate-card p { margin: 0 0 14px; color: var(--text-secondary); font-size: 14.5px; }
-.gate-card input[type="password"] { margin-bottom: 12px; }
-.gate-error { color: var(--danger); font-size: 13.5px; margin: 0 0 10px; }
-.gate-error:empty { display: none; }
-body.gate-open { overflow: hidden; }
-
 /* ---------- Review box ---------- */
 .review-box {
   margin-top: 16px;

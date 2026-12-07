@@ -1,30 +1,10 @@
 'use strict';
-/* ============================================
-   Núcleo compartilhado PTA + Formalização
-   - Chave de acesso de sessão (sessionStorage)
-   - Cliente HTTP para o Google Apps Script
-   - Portão de acesso reutilizável (#accessGate)
-   A chave NÃO existe no código: é digitada pelo
-   responsável e validada pelo servidor a cada
-   requisição protegida.
-   ============================================ */
+/* Cliente HTTP e utilitários compartilhados pela PTA e Formalização. */
 
 window.AppCore = (() => {
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyFvLj8wq2gY0enpCiKPWewVpcj_LVWrt9w06Rz2wA582ZY0_GUWxr-gHDUMIQynbmv/exec';
-  const KEY_STORAGE = 'ptats_access_key';
   const CLIENT_ID_STORAGE = 'ptats_client_id';
   const APP_ID = 'PTA_GRUPO_SRF';
-
-  function getKey() {
-    try { return sessionStorage.getItem(KEY_STORAGE) || ''; } catch (_) { return ''; }
-  }
-  function setKey(key) {
-    try { sessionStorage.setItem(KEY_STORAGE, String(key).trim()); } catch (_) { /* sessão privada */ }
-  }
-  function clearKey() {
-    try { sessionStorage.removeItem(KEY_STORAGE); } catch (_) { /* ok */ }
-  }
-  function hasKey() { return getKey().length >= 8; }
 
   function getClientId() {
     try {
@@ -48,9 +28,7 @@ window.AppCore = (() => {
     const timeoutMs = options.timeoutMs || 45000;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const accessKey = getKey();
     const body = Object.assign({ action, appId: APP_ID, clientId: getClientId() }, payload);
-    if (accessKey) body.accessKey = accessKey;
 
     let response;
     try {
@@ -86,67 +64,7 @@ window.AppCore = (() => {
     failure.code = result.code || 'BACKEND_ERROR';
     failure.status = response.status;
     failure.data = result;
-    if (failure.code === 'authorization_required' || failure.status === 401) {
-      clearKey();
-      openGate('Chave de acesso ausente ou inválida. Informe a chave configurada pelo administrador.');
-    }
     throw failure;
-  }
-
-  /* ---------- Portão de acesso ---------- */
-  function gateElements() {
-    return {
-      gate: document.getElementById('accessGate'),
-      input: document.getElementById('accessGateInput'),
-      error: document.getElementById('accessGateError'),
-      form: document.getElementById('accessGateForm'),
-      message: document.getElementById('accessGateMessage')
-    };
-  }
-
-  function openGate(message) {
-    const { gate, input, error, message: msg } = gateElements();
-    if (!gate) return;
-    if (msg) {
-      msg.textContent = message || '';
-      msg.hidden = !message;
-    }
-    if (error) { error.textContent = ''; error.hidden = true; }
-    gate.hidden = false;
-    gate.classList.add('visible');
-    document.body.classList.add('gate-open');
-    if (input) {
-      input.value = '';
-      setTimeout(() => input.focus(), 60);
-    }
-  }
-
-  function closeGate() {
-    const { gate } = gateElements();
-    if (!gate) return;
-    gate.hidden = true;
-    gate.classList.remove('visible');
-    document.body.classList.remove('gate-open');
-  }
-
-  function initGate() {
-    const { gate, form, input, error } = gateElements();
-    if (!gate) return;
-    gate.addEventListener('click', event => {
-      if (event.target === gate) { /* manter aberto: acesso é obrigatório para a sessão */ }
-    });
-    form?.addEventListener('submit', event => {
-      event.preventDefault();
-      const value = (input?.value || '').trim();
-      if (value.length < 8) {
-        if (error) { error.textContent = 'A chave deve ter ao menos 8 caracteres.'; error.hidden = false; }
-        input?.focus();
-        return;
-      }
-      setKey(value);
-      closeGate();
-      document.dispatchEvent(new CustomEvent('ptats:access-key', { detail: { saved: true } }));
-    });
   }
 
   /* ---------- Utilitários compartilhados ---------- */
@@ -201,7 +119,7 @@ window.AppCore = (() => {
   }
 
   return {
-    api, hasKey, getKey, setKey, clearKey, openGate, closeGate, initGate,
+    api,
     getClientId, endpoint, escapeHtml, sha256Hex, readFileAsBase64, base64ToBytes,
     formatBytes, formatDateTimeBr
   };

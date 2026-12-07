@@ -5,13 +5,13 @@ Aplicação PWA (HTML/CSS/JS estático + Google Apps Script) para o GRUPO SRF.
 ## Estrutura
 
 - `index.html` — shell, abas PTA NR-35 e Formalização de Testes
-- `assets/app-core.js` — núcleo compartilhado (chave de acesso, cliente HTTP, portão)
+- `assets/app-core.js` — núcleo compartilhado (cliente HTTP e utilitários)
 - `assets/app-v1.8.js` — lógica PTA NR-35 (PDF jsPDF + autotable)
 - `assets/formalizacao.js` — lógica Formalização de Testes
 - `assets/app-shell.css` — design system compartilhado (tokens, layout, estados)
 - `assets/styles-v1.8.css` — estilos PTA-only
 - `assets/formalizacao.css` — estilos `.formalization-*`
-- `apps-script/Code.gs` — PTA + roteador + auth (`requireAccessKey_`)
+- `apps-script/Code.gs` — PTA e roteador
 - `apps-script/formalizacao.gs` — handlers de formalização
 - `sw.js` — Service Worker (precache, offline fallback)
 - `manifest.webmanifest` — manifesto PWA
@@ -22,7 +22,6 @@ Aplicação PWA (HTML/CSS/JS estático + Google Apps Script) para o GRUPO SRF.
 - **Deployment:** release `@12` ("Formalizacao de Testes v2.0 – release")
 - **Projeto:** clasp 3.3.0 em `apps-script/`
 - **Propriedades do Script:**
-  - `FORMALIZATION_ACCESS_KEY` = chave de acesso (min 8 chars, comparação constante-tempo)
   - `FORMALIZATION_MAIL_MODE` = vazio (envio real) ou `SIMULATED` (apenas testes)
   - `FORMALIZATION_FOLDER_ID` = pasta raiz privada no Drive
   - `FORMALIZATION_SS_ID` = planilha central
@@ -36,9 +35,9 @@ Aplicação PWA (HTML/CSS/JS estático + Google Apps Script) para o GRUPO SRF.
 | `107e401` | feature/formalizacao-v2 | — | — |
 | `cc2a8c6` | main (merge) | @12 | URL acima |
 
-## Autenticação
+## Acesso público
 
-A chave de acesso **não está no código**. É digitada pelo responsável no portão `#accessGate` e armazenada em `sessionStorage` via `AppCore`. O servidor valida a cada requisição com `requireAccessKey_`.
+As ações da PTA e da Formalização estão disponíveis sem login, incluindo consulta de registros e documentos, gravação e envio de e-mail.
 
 ## Formalização de Testes — fluxo
 
