@@ -118,6 +118,25 @@ function dbPut(record) {
 }
 
 /* ---------- Registro ---------- */
+const procedureDefaults = {
+  preparation: '', products: '', equipment: '', steps: '', duration: '', sampling: '', safety: ''
+};
+const emailDefaults = { to: '', cc: '', reply: '', subject: '', body: '' };
+
+function normalizeFormalization(record) {
+  const withDefaults = (value, defaults) => ({
+    ...defaults,
+    ...(value && typeof value === 'object' && !Array.isArray(value) ? value : {})
+  });
+  const normalized = { ...record };
+  normalized.procedure = withDefaults(record.procedure, procedureDefaults);
+  normalized.email = withDefaults(record.email, emailDefaults);
+  for (const field of ['products', 'history', 'communications', 'responses']) {
+    normalized[field] = Array.isArray(record[field]) ? record[field] : [];
+  }
+  return normalized;
+}
+
 function createEmptyRecord() {
   const count = state.records.length + 1;
   return {
@@ -135,10 +154,8 @@ function createEmptyRecord() {
     notes: '',
     ptaLink: '',
     products: [],
-    procedure: {
-      preparation: '', products: '', equipment: '', steps: '', duration: '', sampling: '', safety: ''
-    },
-    email: { to: '', cc: '', reply: '', subject: '', body: '' },
+    procedure: { ...procedureDefaults },
+    email: { ...emailDefaults },
     history: [],
     communications: [],
     responses: [],
@@ -511,11 +528,12 @@ function resolveConflict(choice) {
   if (!payload) return;
   const { record, serverVersion, serverRecord } = payload;
   if (choice === 'reload') {
-    const merged = Object.assign({}, record, serverRecord, { id: record.id, baseVersion: serverVersion });
+    const cached = Object.assign({}, record, serverRecord, { id: record.id, baseVersion: serverVersion });
+    const merged = normalizeFormalization(cached);
     const index = state.records.findIndex(item => item.id === record.id);
     if (index >= 0) state.records[index] = merged;
     state.currentId = merged.id;
-    dbPut(merged).catch(() => undefined);
+    dbPut(cached).catch(() => undefined);
     renderForm(merged);
     renderList();
     toastForm('Versão do sistema carregada. Sua cópia local foi substituída.');
@@ -1886,8 +1904,8 @@ function stubFromListItem(item) {
     updatedAt: item.updatedAt || '',
     createdAt: item.updatedAt || '',
     products: Array.isArray(item.products) ? item.products.map(name => ({ name: String(name || '') })) : [],
-    procedure: { preparation: '', products: '', equipment: '', steps: '', duration: '', sampling: '', safety: '' },
-    email: { to: '', cc: '', reply: '', subject: '', body: '' },
+    procedure: { ...procedureDefaults },
+    email: { ...emailDefaults },
     history: [],
     communications: [],
     responses: [],
@@ -1931,7 +1949,7 @@ async function loadRecords(options = {}) {
   }
   localRecords.forEach(record => {
     if (!record || !record.id) return;
-    if (!state.records.some(item => item.id === record.id)) state.records.push(record);
+    if (!state.records.some(item => item.id === record.id)) state.records.push(normalizeFormalization(record));
   });
 
   if (navigator.onLine === false) {
@@ -2019,11 +2037,10 @@ async function openRecord(recordId) {
 
   try {
     const result = await window.AppCore.api('FORMALIZATION_GET', { id: recordId }, { timeoutMs: 30000 });
-    const serverRecord = result.formalization;
-    if (!serverRecord || typeof serverRecord !== 'object') throw new Error('Registro vazio no sistema.');
-    serverRecord.baseVersion = Number(result.version) || 0;
-    serverRecord.syncStatus = 'server';
-    serverRecord.stub = false;
+    const incoming = result.formalization;
+    if (!incoming || incoming.id !== recordId) throw new Error('Registro inválido no sistema.');
+    const cached = { ...incoming, baseVersion: Number(result.version) || 0, syncStatus: 'server', stub: false };
+    const serverRecord = normalizeFormalization(cached);
 
     if (!existing.stub && existing.syncStatus === 'local' && !state.dirty) {
       const localTime = new Date(existing.updatedAt || 0).getTime();
@@ -2038,7 +2055,7 @@ async function openRecord(recordId) {
 
     replaceRecord(serverRecord);
     state.currentId = serverRecord.id;
-    try { await dbPut(serverRecord); } catch (_) { /* segue em memória */ }
+    try { await dbPut(cached); } catch (_) { /* segue em memória */ }
     renderForm(serverRecord);
   } catch (error) {
     if (existing.stub) {

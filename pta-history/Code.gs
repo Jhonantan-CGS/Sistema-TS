@@ -1,5 +1,7 @@
 const ORDER_FIELDS = 'id,name,parents,trashed,mimeType,webViewLink,createdTime,headRevisionId,capabilities(canEdit),appProperties';
 const PDF_TYPE = 'application/pdf';
+const CURRENT_PTA_FOLDER = '1aKAJijb3sfSt4Ym3aVfbOFUmGV4GGKCj';
+const LEGACY_PTA_FOLDER = '1gxFrsqlASdFENKWhxgmO6bbD5PLblBqY';
 
 // pdf-lib uses this callback while yielding during parsing.
 const setTimeout = (callback, delay) => {
@@ -23,8 +25,10 @@ function identity_() {
 
 function folders_() {
   const value = PropertiesService.getScriptProperties().getProperty('PTA_FOLDER_IDS') ||
-    '1aKAJijb3sfSt4Ym3aVfbOFUmGV4KCj,1gxFrsqlASdFENKWhxgmO6bbD5PLblBqY';
-  const ids = value.split(',').map(id => id.trim()).filter(id => /^[\w-]+$/.test(id));
+    [CURRENT_PTA_FOLDER, LEGACY_PTA_FOLDER].join(',');
+  const ids = Array.from(new Set(value.split(',').map(id => id.trim())
+    .map(id => id === '1aKAJijb3sfSt4Ym3aVfbOFUmGV4KCj' ? CURRENT_PTA_FOLDER : id)
+    .filter(id => /^[\w-]+$/.test(id))));
   if (!ids.length) throw new Error('As pastas de PTA precisam ser configuradas.');
   return ids;
 }
@@ -32,27 +36,41 @@ function folders_() {
 function listOrders() {
   identity_();
   const files = new Map();
-  for (const folder of folders_()) {
-    const parent = Drive.Files.get(folder, {supportsAllDrives:true, fields:'driveId'});
-    let pageToken;
-    do {
-      const options = {
-        q: "'" + folder + "' in parents and trashed = false and mimeType = 'application/pdf' and name contains 'PTA_'",
-        fields:'nextPageToken,files(' + ORDER_FIELDS + ')', pageToken,
-        supportsAllDrives:true, includeItemsFromAllDrives:true
-      };
-      if (parent.driveId) Object.assign(options, {corpora:'drive', driveId:parent.driveId});
-      const page = Drive.Files.list(options);
-      for (const file of page.files || []) {
-        if (/^PTA_/i.test(file.name)) files.set(file.id, file);
-      }
-      pageToken = page.nextPageToken;
-    } while (pageToken);
+  let unavailable = 0;
+  const folders = folders_();
+  for (const folder of folders) {
+    try {
+      for (const file of listFolderOrders_(folder)) files.set(file.id, file);
+    } catch (error) {
+      unavailable++;
+      console.warn('Falha na consulta de pasta PTA', String(error));
+    }
   }
-  return Array.from(files.values()).sort((a,b) => b.createdTime.localeCompare(a.createdTime)).map(file => ({
+  const orders = Array.from(files.values()).sort((a,b) => b.createdTime.localeCompare(a.createdTime)).map(file => ({
     id:file.id, name:file.name, date:file.createdTime, url:file.webViewLink,
-    revision:file.headRevisionId, editable:file.capabilities.canEdit
+    revision:file.headRevisionId, editable:file.capabilities && file.capabilities.canEdit === true
   }));
+  return {orders, unavailable, available:folders.length - unavailable};
+}
+
+function listFolderOrders_(folder) {
+  const folderFiles = [];
+  const parent = Drive.Files.get(folder, {supportsAllDrives:true, fields:'driveId'});
+  let pageToken;
+  do {
+    const options = {
+      q: "'" + folder + "' in parents and trashed = false and mimeType = 'application/pdf' and name contains 'PTA_'",
+      fields:'nextPageToken,files(' + ORDER_FIELDS + ')', pageToken,
+      supportsAllDrives:true, includeItemsFromAllDrives:true
+    };
+    if (parent.driveId) Object.assign(options, {corpora:'drive', driveId:parent.driveId});
+    const page = Drive.Files.list(options);
+    for (const file of page.files || []) {
+      if (/^PTA_/i.test(file.name)) folderFiles.push(file);
+    }
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return folderFiles;
 }
 
 async function addComplement(request) {

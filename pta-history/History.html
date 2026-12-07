@@ -27,6 +27,7 @@
 <input class="input" id="search" type="search"> <button class="btn" id="refresh" type="button">Atualizar</button>
 </div>
 <p id="status" role="status"></p>
+<p id="folderWarning" role="status" hidden></p>
 <ul id="orders" class="history-list"></ul>
 <form id="edit" class="card history-edit" hidden>
 <h2 id="selected" tabindex="-1"></h2>
@@ -47,6 +48,7 @@ const get = id => document.getElementById(id);
 const rpc = (method, ...args) => new Promise((resolve,reject) =>
   google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
 let orders = [];
+let listingFailed = false;
 let selected;
 let operation;
 let pending;
@@ -91,15 +93,36 @@ function render() {
     row.append(details, button);
     return row;
   }));
+  if (listingFailed) return;
   get('status').textContent = matches.length ? matches.length + ' ordens' : 'Nenhuma ordem encontrada.';
 }
 async function refresh() {
-  get('status').textContent = 'Consultando Drive…';
+  const status = get('status');
+  const warning = get('folderWarning');
+  get('refresh').disabled = true;
+  listingFailed = true;
+  warning.hidden = true;
+  status.textContent = 'Consultando Drive…';
   try {
-    orders = await rpc('listOrders');
+    const result = await rpc('listOrders');
+    orders = result.orders;
+    listingFailed = result.available === 0;
+    if (listingFailed) {
+      status.textContent = 'Não foi possível consultar as ordens. Confira o acesso ao Drive e tente Atualizar.';
+    } else if (result.unavailable) {
+      warning.textContent = 'Uma ou mais pastas estão indisponíveis. Confira o acesso ao Drive e tente Atualizar.';
+      warning.hidden = false;
+    }
     render();
-  } catch (error) { get('status').textContent = error.message; }
+  } catch (error) {
+    orders = [];
+    render();
+    status.textContent = 'Não foi possível consultar as ordens. Confira sua conta corporativa e tente Atualizar.';
+  } finally {
+    get('refresh').disabled = false;
+  }
 }
+
 function updateApproval() {
   const required = ['Trabalho','Equipamento'].includes(get('type').value);
   get('approval').hidden = !required;
