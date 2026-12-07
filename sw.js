@@ -1,7 +1,7 @@
 /* Sistema-TS — Service Worker v2.1.1
    Nunca limpa IndexedDB nem dados locais do usuário.
    Apenas caches próprios (sistema-ts-*) são removidos ao ativar. */
-const CACHE_NAME = 'sistema-ts-v2.1.5';
+const CACHE_NAME = 'sistema-ts-v2.1.6';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -50,12 +50,7 @@ self.addEventListener('fetch', event => {
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request, { cache: 'no-store' })
-        .then(response => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
-          return response;
-        })
-        .catch(() => caches.match('./index.html').then(response => response || caches.match('./offline.html')))
+        .catch(() => caches.match('./offline.html'))
     );
     return;
   }

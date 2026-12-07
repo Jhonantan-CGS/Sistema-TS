@@ -124,7 +124,7 @@ jobs:
           grep -q "AI_NR35_RISKS" apps-script/Code.gs
           grep -q "AI_NR35_RESCUE" apps-script/Code.gs
 
-      - name: Prepare candidate while preserving remote manifest
+      - name: Prepare authenticated application
         shell: bash
         run: |
           set -euo pipefail
@@ -132,7 +132,8 @@ jobs:
             echo "Manifesto remoto appsscript.json ausente. Implantação bloqueada."
             exit 1
           }
-          cp apps-script/Code.gs "$APPS_SCRIPT_DIR/Code.gs"
+          node scripts/build-authenticated-app.mjs
+          cp apps-script/Code.gs apps-script/formalizacao.gs apps-script/SistemaTS.html apps-script/appsscript.json "$APPS_SCRIPT_DIR/"
           cd "$APPS_SCRIPT_DIR"
           clasp show-file-status | tee "../$REPORT_DIR/file-status.txt"
           cd ..
@@ -178,17 +179,13 @@ jobs:
           set -euo pipefail
           sleep 8
           URL="https://script.google.com/macros/s/${DEPLOYMENT_ID}/exec?health=$(date +%s)"
-          curl --fail --silent --show-error --location \
-            --retry 5 --retry-delay 5 --retry-all-errors \
-            "$URL" > "$REPORT_DIR/health.json"
-          node <<'NODE'
-          const fs = require('fs');
-          const result = JSON.parse(fs.readFileSync('deployment-report/health.json', 'utf8'));
-          if (result.status !== 'success') throw new Error('Endpoint não retornou status success.');
-          if (String(result.version) !== '2.1.1') throw new Error(`Versão remota inesperada: ${result.version}`);
-          if (result.service !== 'PTA NR-35 GRUPO SRF') throw new Error('Serviço remoto inesperado.');
-          console.log(`Smoke test OK: ${result.service} v${result.version}; IA configurada: ${Boolean(result.aiConfigured)}`);
-          NODE
+          access=$(curl --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors \
+            --output /dev/null --write-out '%{http_code} %{redirect_url}' "$URL")
+          printf '%s\n' "${access%%\?*}" | tee "$REPORT_DIR/health.txt"
+          case "$access" in
+            '302 https://accounts.google.com/'*|'303 https://accounts.google.com/'*) ;;
+            *) echo 'O endpoint não exigiu login do Google.'; exit 1 ;;
+          esac
           echo "Implantação e teste concluídos com sucesso." | tee "$REPORT_DIR/result.txt"
 
       - name: Remove credential files

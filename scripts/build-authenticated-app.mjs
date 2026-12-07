@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const origin = 'https://jhonantan-cgs.github.io/Sistema-TS/';
-const source = readFileSync(new URL('index.html', root), 'utf8');
+const source = readFileSync(new URL('_templates/sistema-ts.html', root), 'utf8');
 const html = source
   .replace('<head>', '<head>\n  <base href="' + origin + '" target="_blank">')
   .replace(/<script>\s*if \('serviceWorker' in navigator\)[\s\S]*?<\/script>/, '')
