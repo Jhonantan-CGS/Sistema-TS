@@ -4,32 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base target="_blank">
-<style>
-body{margin:2rem auto;padding:0 1rem;max-width:52rem;font:1rem system-ui;color:#17283d;background:#f5f8fb}
-li,form{background:white;padding:1rem;border:1px solid #cad6e2;border-radius:.5rem;margin:.5rem 0}
-ul{padding:0;list-style:none} label,textarea{display:block;margin:.6rem 0} button,input,select,textarea{font:inherit}
-textarea{width:100%;box-sizing:border-box} a,button{margin-right:.5rem} button{cursor:pointer}
-</style>
+<link rel="stylesheet" href="https://jhonantan-cgs.github.io/Sistema-TS/assets/app-shell.css?v=2.1.4">
 </head>
 <body>
-<h1>Ordens realizadas</h1>
-<label for="search">Buscar por local, nome ou data</label>
-<input id="search" type="search"> <button id="refresh" type="button">Atualizar</button>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-logo-frame">
+        <img class="brand-logo" src="https://jhonantan-cgs.github.io/Sistema-TS/assets/srf-logo.svg?v=2.1.1" alt="Logo Grupo SRF" width="44" height="52">
+      </div>
+      <div>
+        <h1 class="brand-title">GRUPO SRF</h1>
+        <p class="brand-subtitle">Segurança do Trabalho</p>
+      </div>
+    </div>
+  </header>
+<main class="app-shell history-shell">
+<a class="history-back" href="https://jhonantan-cgs.github.io/Sistema-TS/">← Voltar ao Sistema-TS</a>
+<div class="page-heading"><div><h1>Ordens realizadas</h1></div></div>
+
+<div class="card history-search">
+<label class="field-label" for="search">Buscar por local, nome ou data</label>
+<input class="input" id="search" type="search"> <button class="btn" id="refresh" type="button">Atualizar</button>
+</div>
 <p id="status" role="status"></p>
-<ul id="orders"></ul>
-<form id="edit" hidden>
-<h2 id="selected"></h2>
+<ul id="orders" class="history-list"></ul>
+<form id="edit" class="card history-edit" hidden>
+<h2 id="selected" tabindex="-1"></h2>
 <label>Tipo <select id="type"><option>Observação</option><option>Foto</option><option>Trabalho</option><option>Equipamento</option></select></label>
-<label>Data <input id="date" type="date" required></label>
+<label>Data <input class="input" id="date" type="date" required></label>
 <label>Descrição <textarea id="description" required maxlength="4000" rows="5"></textarea></label>
 <label>Fotos (até quatro) <input id="photos" type="file" accept="image/*" multiple></label>
 <div id="approval" hidden>
-<label>Validade até (horário de Brasília) <input id="until" type="datetime-local"></label>
+<label>Validade até (horário de Brasília) <input class="input" id="until" type="datetime-local"></label>
 <label><input id="approve" type="checkbox"> Aprovo a atividade ou o equipamento descrito neste complemento.</label>
 </div>
-<button id="save">Gravar complemento</button>
+<button id="save" class="btn btn-primary">Gravar complemento</button>
 <p id="result" role="status"></p>
 </form>
+</main>
 <script>
 const get = id => document.getElementById(id);
 const rpc = (method, ...args) => new Promise((resolve,reject) =>
@@ -45,12 +57,19 @@ function render() {
     new Date(order.date).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})).includes(query));
   get('orders').replaceChildren(...matches.map(order => {
     const row = document.createElement('li');
+    row.className = 'card history-order';
+    const details = document.createElement('div');
     const link = document.createElement('a');
     link.textContent = order.name;
     link.href = order.url || 'https://drive.google.com/open?id=' + encodeURIComponent(order.id);
     link.rel = 'noopener';
+    const date = document.createElement('time');
+    date.dateTime = order.date;
+    date.textContent = new Date(order.date).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});
+    details.append(link, date);
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'btn';
     button.disabled = !order.editable;
     button.textContent = 'Adicionar complemento';
     button.onclick = () => {
@@ -66,9 +85,10 @@ function render() {
       get('result').textContent = '';
       get('edit').hidden = false;
       updateApproval();
-      get('edit').scrollIntoView();
+      get('selected').focus();
+      get('edit').scrollIntoView({block:'start'});
     };
-    row.append(link, button);
+    row.append(details, button);
     return row;
   }));
   get('status').textContent = matches.length ? matches.length + ' ordens' : 'Nenhuma ordem encontrada.';

@@ -9,7 +9,8 @@ const setTimeout = (callback, delay) => {
 
 function doGet() {
   identity_();
-  return HtmlService.createHtmlOutputFromFile('History').setTitle('Ordens realizadas');
+  return HtmlService.createHtmlOutputFromFile('History').setTitle('Ordens realizadas')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 function identity_() {
