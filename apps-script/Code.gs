@@ -23,62 +23,80 @@ const MAX_DAILY_CALLS = 5000;
    doGet - Informações seguras
    ============================================ */
 
-function doGet(e) {
-    const props = PropertiesService.getScriptProperties();
-    const aiKey = props.getProperty('GROQ_API_KEY');
-    return ContentService.createTextOutput(JSON.stringify({
-        status: 'success',
-        service: APP_NAME,
-        version: APP_VERSION,
-        aiConfigured: !!(aiKey && aiKey.length > 10)
-    })).setMimeType(ContentService.MimeType.JSON);
+function corporateIdentity_() {
+    const email = Session.getActiveUser().getEmail().trim().toLowerCase();
+    const configured = PropertiesService.getScriptProperties().getProperty('SISTEMA_TS_ALLOWED_ACCOUNTS');
+    const allowed = (configured || (typeof deploymentApprovers === 'string' ? deploymentApprovers : '')).split(',').map(account => account.trim().toLowerCase()).filter(Boolean);
+    if (!email || !allowed.includes(email)) throw new Error('Acesso restrito às contas corporativas autorizadas.');
+    return email;
+}
+
+function doGet() {
+    try {
+        const email = corporateIdentity_();
+        const page = HtmlService.createTemplateFromFile('SistemaTS');
+        page.email = email;
+        return page.evaluate().setTitle('Sistema-TS | Grupo SRF')
+            .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    } catch (error) {
+        return HtmlService.createHtmlOutput('<main><h1>Acesso restrito</h1><p>Abra o Sistema-TS com uma conta corporativa autorizada.</p></main>')
+            .setTitle('Acesso restrito').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    }
+}
+
+function sistemaApi(body) {
+    corporateIdentity_();
+    return JSON.parse(dispatchRequest_(body || {}).getContent());
+}
+
+function doPost() {
+    return jsonResponse_({ status: 'error', code: 'AUTH_REQUIRED', message: 'Entre no Sistema-TS com o Google.' }, 403);
 }
 
 /* ============================================
    doPost - Roteador principal
    ============================================ */
 
-function doPost(e) {
+function dispatchRequest_(body) {
     try {
-        const body = JSON.parse(e.postData.contents || '{}');
         const action = body.action;
         const appId = body.appId || 'web';
 
         if (!action || !ALLOWED_ACTIONS.includes(action)) {
-            return jsonResponse({ status: 'error', message: 'Ação inválida.' }, 400);
+            return jsonResponse_({ status: 'error', message: 'Ação inválida.' }, 400);
         }
 
-        checkRateLimits(appId);
+        checkRateLimits_(appId);
 
         switch (action) {
             case 'SAVE_PDF':
-                return handleSavePdf(body);
+                return handleSavePdf_(body);
             case 'AI_NR35_RISKS':
-                return handleAiRisks(body);
+                return handleAiRisks_(body);
             case 'AI_NR35_RESCUE':
-                return handleAiRescue(body);
+                return handleAiRescue_(body);
             case 'FORMALIZATION_SAVE':
-                return handleFormalizationSave(body);
+                return handleFormalizationSave_(body);
             case 'FORMALIZATION_LIST':
-                return handleFormalizationList(body);
+                return handleFormalizationList_(body);
             case 'FORMALIZATION_GET':
-                return handleFormalizationGet(body);
+                return handleFormalizationGet_(body);
             case 'FORMALIZATION_UPLOAD_DOC':
-                return handleFormalizationUploadDoc(body);
+                return handleFormalizationUploadDoc_(body);
             case 'FORMALIZATION_DOC_GET':
-                return handleFormalizationDocGet(body);
+                return handleFormalizationDocGet_(body);
             case 'FORMALIZATION_SEND':
-                return handleFormalizationSend(body);
+                return handleFormalizationSend_(body);
             case 'FORMALIZATION_SEND_STATUS':
-                return handleFormalizationSendStatus(body);
+                return handleFormalizationSendStatus_(body);
             case 'FORMALIZATION_RESPONSE':
-                return handleFormalizationResponse(body);
+                return handleFormalizationResponse_(body);
             default:
-                return jsonResponse({ status: 'error', message: 'Ação não implementada.' }, 400);
+                return jsonResponse_({ status: 'error', message: 'Ação não implementada.' }, 400);
         }
     } catch (err) {
-        Logger.log('Erro doPost: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', message: 'Erro interno do servidor.' }, 500);
+        Logger.log('Erro doPost: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', message: 'Erro interno do servidor.' }, 500);
     }
 }
 
@@ -86,7 +104,7 @@ function doPost(e) {
    Rate Limiting
    ============================================ */
 
-function checkRateLimits(appId) {
+function checkRateLimits_(appId) {
     const props = PropertiesService.getScriptProperties();
     const now = new Date();
     const todayKey = 'rate_' + Utilities.formatDate(now, 'America/Sao_Paulo', 'yyyyMMdd');
@@ -134,36 +152,36 @@ function cleanupRateLimits_(props) {
    SAVE_PDF - Salvar PDF no Drive e registrar
    ============================================ */
 
-function handleSavePdf(body) {
+function handleSavePdf_(body) {
     const lock = LockService.getScriptLock();
     try {
         lock.waitLock(30000);
     } catch (e) {
-        return jsonResponse({ status: 'error', message: 'Sistema ocupado. Tente novamente.' }, 503);
+        return jsonResponse_({ status: 'error', message: 'Sistema ocupado. Tente novamente.' }, 503);
     }
 
     try {
         const required = ['fileName', 'pdfBase64', 'local', 'emissor', 'supervisor'];
         for (const field of required) {
             if (!body[field]) {
-                return jsonResponse({ status: 'error', message: 'Campo obrigatório ausente: ' + field }, 400);
+                return jsonResponse_({ status: 'error', message: 'Campo obrigatório ausente: ' + field }, 400);
             }
         }
 
         const props = PropertiesService.getScriptProperties();
         const spreadsheetId = props.getProperty('PTA_SS_ID') || props.getProperty('FORMALIZATION_SS_ID');
         if (!spreadsheetId) {
-            return jsonResponse({ status: 'error', message: 'Planilha da PTA não configurada.' }, 500);
+            return jsonResponse_({ status: 'error', message: 'Planilha da PTA não configurada.' }, 500);
         }
         const ss = SpreadsheetApp.openById(spreadsheetId);
         const sheet = ss.getSheetByName('Dados PTA') || ss.insertSheet('Dados PTA');
 
-        const folder = getOrCreateFolder_('GRUPO SRF - PTA NR-35');
+        const folder = DriveApp.getFolderById(props.getProperty('PTA_FOLDER_ID') || '1aKAJijb3sfSt4Ym3aVfbOFUmGV4GGKCj');
         const pdfData = body.pdfBase64.split(',')[1] || body.pdfBase64;
         const blob = Utilities.newBlob(
             Utilities.base64Decode(pdfData),
             'application/pdf',
-            sanitizeFileName(body.fileName)
+            sanitizeFileName_(body.fileName)
         );
         const file = folder.createFile(blob);
         const fileUrl = file.getUrl();
@@ -198,7 +216,7 @@ function handleSavePdf(body) {
         sheet.getRange(rowNumber, 1, 1, row.length).setValues([row]);
         SpreadsheetApp.flush();
 
-        return jsonResponse({
+        return jsonResponse_({
             status: 'success',
             message: 'PDF salvo e registrado com sucesso.',
             fileUrl: fileUrl,
@@ -206,8 +224,8 @@ function handleSavePdf(body) {
         });
 
     } catch (err) {
-        Logger.log('Erro SAVE_PDF: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', message: 'Erro ao salvar PDF: ' + sanitizeLog(err.message) }, 500);
+        Logger.log('Erro SAVE_PDF: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', message: 'Erro ao salvar PDF: ' + sanitizeLog_(err.message) }, 500);
     } finally {
         lock.releaseLock();
     }
@@ -217,10 +235,10 @@ function handleSavePdf(body) {
    AI_NR35_RISKS - Gerar riscos via Groq
    ============================================ */
 
-function handleAiRisks(body) {
-    const description = sanitizeField(body.description);
+function handleAiRisks_(body) {
+    const description = sanitizeField_(body.description);
     if (!description) {
-        return jsonResponse({ status: 'error', message: 'Descrição da tarefa obrigatória.' }, 400);
+        return jsonResponse_({ status: 'error', message: 'Descrição da tarefa obrigatória.' }, 400);
     }
 
     const prompt = 'Você é um especialista em segurança do trabalho NR-35 (Trabalho em Altura). ' +
@@ -229,17 +247,17 @@ function handleAiRisks(body) {
         'RISCOS:\n1. ...\n2. ...\n3. ...\n\nMEDIDAS:\n1. ...\n2. ...\n3. ...\n\n' +
         'Tarefa: ' + description;
 
-    return callGroqApi(prompt);
+    return callGroqApi_(prompt);
 }
 
 /* ============================================
    AI_NR35_RESCUE - Gerar plano de resgate
    ============================================ */
 
-function handleAiRescue(body) {
-    const description = sanitizeField(body.description);
+function handleAiRescue_(body) {
+    const description = sanitizeField_(body.description);
     if (!description) {
-        return jsonResponse({ status: 'error', message: 'Descrição da tarefa obrigatória.' }, 400);
+        return jsonResponse_({ status: 'error', message: 'Descrição da tarefa obrigatória.' }, 400);
     }
 
     const prompt = 'Você é um especialista em resgate em altura e NR-35. ' +
@@ -248,21 +266,21 @@ function handleAiRescue(body) {
         'Inclua: 1) Acionamento inicial, 2) Avaliação do local, 3) Procedimento de resgate, 4) Primeiros socorros, 5) Comunicação.\n\n' +
         'Tarefa: ' + description;
 
-    return callGroqApi(prompt);
+    return callGroqApi_(prompt);
 }
 
 /* ============================================
    Groq API Integration (Backend only)
    ============================================ */
 
-function callGroqApi(prompt) {
+function callGroqApi_(prompt) {
     const props = PropertiesService.getScriptProperties();
     const apiKey = props.getProperty('GROQ_API_KEY');
     const model = props.getProperty('GROQ_MODEL') || 'llama-3.3-70b-versatile';
 
     if (!apiKey || apiKey.length < 10) {
         Logger.log('GROQ_API_KEY não configurada. Retornando fallback.');
-        return jsonResponse({
+        return jsonResponse_({
             status: 'fallback',
             message: 'IA não configurada. Use o preenchimento manual.',
             content: ''
@@ -293,7 +311,7 @@ function callGroqApi(prompt) {
 
         if (code === 401 || code === 403) {
             Logger.log('Groq auth error: ' + code);
-            return jsonResponse({
+            return jsonResponse_({
                 status: 'fallback',
                 message: 'Autenticação da IA falhou.',
                 content: ''
@@ -302,7 +320,7 @@ function callGroqApi(prompt) {
 
         if (code === 429) {
             Logger.log('Groq rate limit atingido');
-            return jsonResponse({
+            return jsonResponse_({
                 status: 'fallback',
                 message: 'IA temporariamente indisponível (limite de uso).',
                 content: ''
@@ -311,7 +329,7 @@ function callGroqApi(prompt) {
 
         if (code !== 200) {
             Logger.log('Groq error: ' + code);
-            return jsonResponse({
+            return jsonResponse_({
                 status: 'fallback',
                 message: 'Erro na IA.',
                 content: ''
@@ -320,21 +338,21 @@ function callGroqApi(prompt) {
 
         const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
         if (!content) {
-            return jsonResponse({
+            return jsonResponse_({
                 status: 'fallback',
                 message: 'Resposta vazia da IA.',
                 content: ''
             });
         }
 
-        return jsonResponse({
+        return jsonResponse_({
             status: 'success',
             content: content.replace(/\*/g, '').trim()
         });
 
     } catch (err) {
-        Logger.log('Erro Groq: ' + sanitizeLog(err.message));
-        return jsonResponse({
+        Logger.log('Erro Groq: ' + sanitizeLog_(err.message));
+        return jsonResponse_({
             status: 'fallback',
             message: 'IA indisponível. Verifique sua conexão.',
             content: ''
@@ -346,22 +364,22 @@ function callGroqApi(prompt) {
    Utilitários
    ============================================ */
 
-function jsonResponse(data, code) {
+function jsonResponse_(data, code) {
     return ContentService.createTextOutput(JSON.stringify(data))
         .setMimeType(ContentService.MimeType.JSON);
 }
 
-function sanitizeField(str) {
+function sanitizeField_(str) {
     if (!str) return '';
     return String(str).substring(0, MAX_FIELD_LENGTH).replace(/[<>]/g, '');
 }
 
-function sanitizeFileName(name) {
+function sanitizeFileName_(name) {
     if (!name) return 'pta_' + Date.now() + '.pdf';
     return String(name).replace(/[^a-zA-Z0-9_\-.]/g, '_').substring(0, 200);
 }
 
-function sanitizeLog(msg) {
+function sanitizeLog_(msg) {
     if (!msg) return '';
     return String(msg).replace(/\n/g, ' ').substring(0, 200);
 }
@@ -400,6 +418,7 @@ function onOpen() {
 }
 
 function setupHeaders() {
+    corporateIdentity_();
     const ss = obterSpreadsheetFormalizacao_();
     let sheet = ss.getSheetByName('Dados PTA');
     if (!sheet) {
@@ -443,6 +462,7 @@ function setupHeaders() {
 }
 
 function checkAIConfig() {
+    corporateIdentity_();
     const props = PropertiesService.getScriptProperties();
     const apiKey = props.getProperty('GROQ_API_KEY');
     const model = props.getProperty('GROQ_MODEL') || 'llama-3.3-70b-versatile';

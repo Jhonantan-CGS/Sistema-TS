@@ -17,10 +17,16 @@ function doGet() {
 
 function identity_() {
   const email = Session.getActiveUser().getEmail().trim().toLowerCase();
-  if (!/^[^@]+@(cysy\.com\.br|coquesul\.com\.br)$/.test(email)) {
-    throw new Error('Entre com uma conta corporativa CYSY ou Coquesul.');
+  if (!email || !allowedAccounts_().includes(email)) {
+    throw new Error('Entre com uma das contas corporativas autorizadas.');
   }
   return email;
+}
+
+function allowedAccounts_() {
+  const configured = PropertiesService.getScriptProperties().getProperty('PTA_APPROVERS') ||
+    (typeof deploymentApprovers === 'string' ? deploymentApprovers : '');
+  return configured.toLowerCase().split(',').map(value => value.trim()).filter(Boolean);
 }
 
 function folders_() {
@@ -84,9 +90,7 @@ async function addComplement(request) {
     throw new Error('Confira os dados do complemento e o tamanho das fotos.');
   }
   const approval = ['Trabalho','Equipamento'].includes(type);
-  const approvers = (PropertiesService.getScriptProperties().getProperty('PTA_APPROVERS') ||
-    (typeof deploymentApprovers === 'string' ? deploymentApprovers : ''))
-    .toLowerCase().split(',').map(value => value.trim());
+  const approvers = allowedAccounts_();
   const validUntil = String(until || '');
   const allowedFolders = folders_();
   const lock = LockService.getScriptLock();

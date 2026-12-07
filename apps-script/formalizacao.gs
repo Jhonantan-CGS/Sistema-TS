@@ -22,9 +22,7 @@ function obterSpreadsheetFormalizacao_() {
             throw new Error('Planilha central (FORMALIZATION_SS_ID) inacessível. Corrija o ID ou a permissão em Propriedades do Script; não crie outra planilha silenciosamente.');
         }
     }
-    const ss = SpreadsheetApp.create('Sistema-TS Formalizacoes');
-    props.setProperty('FORMALIZATION_SS_ID', ss.getId());
-    return ss;
+    throw new Error('Planilha central de formalizações não configurada.');
 }
 
 function obterPastaRaizFormalizacao_() {
@@ -37,10 +35,7 @@ function obterPastaRaizFormalizacao_() {
             throw new Error('Pasta central de formalizações (FORMALIZATION_FOLDER_ID) inacessível. Corrija o ID em Propriedades do Script.');
         }
     }
-    const folder = DriveApp.createFolder('GRUPO SRF - Formalizacoes (privado)');
-    props.setProperty('FORMALIZATION_FOLDER_ID', folder.getId());
-    Logger.log('Pasta raiz de formalizações criada: ' + folder.getId());
-    return folder;
+    throw new Error('Pasta central de formalizações não configurada.');
 }
 
 function obterPastaDoRegistro_(formalizationId, subfolder) {
@@ -126,7 +121,7 @@ function findByKey_(rows, colIndex, value) {
 }
 
 function jsonError_(message, code) {
-    return jsonResponse({ status: 'error', code: code || 'ERROR', message: message }, 400);
+    return jsonResponse_({ status: 'error', code: code || 'ERROR', message: message }, 400);
 }
 
 function obterFormalizacaoSheet_(ss, name, headers) {
@@ -144,12 +139,12 @@ function obterFormalizacaoSheet_(ss, name, headers) {
     return sheet;
 }
 
-function handleFormalizationSave(body) {
+function handleFormalizationSave_(body) {
     const lock = LockService.getScriptLock();
     try {
         lock.waitLock(30000);
     } catch (e) {
-        return jsonResponse({ status: 'error', code: 'busy', message: 'Sistema ocupado. Tente novamente.' }, 503);
+        return jsonResponse_({ status: 'error', code: 'busy', message: 'Sistema ocupado. Tente novamente.' }, 503);
     }
     try {
         const formalization = body.formalization;
@@ -170,7 +165,7 @@ function handleFormalizationSave(body) {
         if (existing && expectedBase !== storedVersion) {
             let serverRecord = null;
             try { serverRecord = JSON.parse(String(existing.values[6] || '{}')); } catch (e) { serverRecord = null; }
-            return jsonResponse({
+            return jsonResponse_({
                 status: 'error',
                 code: 'conflict',
                 message: 'A formalização foi alterada no servidor após a sua última leitura. Nenhum dado foi sobrescrito.',
@@ -184,9 +179,9 @@ function handleFormalizationSave(body) {
         const row = [
             String(formalization.id),
             String(formalization.number),
-            sanitizeField(formalization.title),
-            sanitizeField(formalization.status),
-            sanitizeField(formalization.revision),
+            sanitizeField_(formalization.title),
+            sanitizeField_(formalization.status),
+            sanitizeField_(formalization.revision),
             new Date().toISOString(),
             JSON.stringify(record),
             newVersion
@@ -196,7 +191,7 @@ function handleFormalizationSave(body) {
         } else {
             sheet.appendRow(row);
         }
-        return jsonResponse({
+        return jsonResponse_({
             status: 'success',
             message: 'Formalização salva.',
             formalizationId: formalization.id,
@@ -204,19 +199,19 @@ function handleFormalizationSave(body) {
             savedAt: new Date().toISOString()
         });
     } catch (err) {
-        Logger.log('Erro FORMALIZATION_SAVE: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', code: 'save_failed', message: 'Erro ao salvar formalização: ' + sanitizeLog(err.message) }, 500);
+        Logger.log('Erro FORMALIZATION_SAVE: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', code: 'save_failed', message: 'Erro ao salvar formalização: ' + sanitizeLog_(err.message) }, 500);
     } finally {
         lock.releaseLock();
     }
 }
 
-function handleFormalizationList(body) {
+function handleFormalizationList_(body) {
     try {
         const ss = obterSpreadsheetFormalizacao_();
         const sheet = ss.getSheetByName('Dados Formalizacao');
         if (!sheet) {
-            return jsonResponse({ status: 'success', items: [] });
+            return jsonResponse_({ status: 'success', items: [] });
         }
         const rows = readIndexRows_(sheet);
         const items = [];
@@ -235,14 +230,14 @@ function handleFormalizationList(body) {
                 products: Array.isArray(record.products) ? record.products.map(function (p) { return p.name; }) : []
             });
         });
-        return jsonResponse({ status: 'success', items: items });
+        return jsonResponse_({ status: 'success', items: items });
     } catch (err) {
-        Logger.log('Erro FORMALIZATION_LIST: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', code: 'list_failed', message: 'Erro ao listar formalizações: ' + sanitizeLog(err.message) }, 500);
+        Logger.log('Erro FORMALIZATION_LIST: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', code: 'list_failed', message: 'Erro ao listar formalizações: ' + sanitizeLog_(err.message) }, 500);
     }
 }
 
-function handleFormalizationGet(body) {
+function handleFormalizationGet_(body) {
     try {
         if (!body.id) {
             return jsonError_('Identificador obrigatório.', 'invalid_payload');
@@ -250,22 +245,22 @@ function handleFormalizationGet(body) {
         const ss = obterSpreadsheetFormalizacao_();
         const sheet = ss.getSheetByName('Dados Formalizacao');
         if (!sheet) {
-            return jsonResponse({ status: 'error', code: 'not_found', message: 'Formalização não encontrada.' }, 404);
+            return jsonResponse_({ status: 'error', code: 'not_found', message: 'Formalização não encontrada.' }, 404);
         }
         const found = findByKey_(readIndexRows_(sheet), 0, body.id);
         if (!found) {
-            return jsonResponse({ status: 'error', code: 'not_found', message: 'Formalização não encontrada.' }, 404);
+            return jsonResponse_({ status: 'error', code: 'not_found', message: 'Formalização não encontrada.' }, 404);
         }
         let record = null;
         try { record = JSON.parse(String(found.values[6] || '{}')); } catch (e) { record = null; }
-        return jsonResponse({
+        return jsonResponse_({
             status: 'success',
             formalization: record,
             version: parseInt(found.values[7], 10) || 0
         });
     } catch (err) {
-        Logger.log('Erro FORMALIZATION_GET: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', code: 'get_failed', message: 'Erro ao obter formalização.' }, 500);
+        Logger.log('Erro FORMALIZATION_GET: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', code: 'get_failed', message: 'Erro ao obter formalização.' }, 500);
     }
 }
 
@@ -284,12 +279,12 @@ function validarDoc_(body) {
     return { kind: kind, mimeType: mimeType, decoded: decoded };
 }
 
-function handleFormalizationUploadDoc(body) {
+function handleFormalizationUploadDoc_(body) {
     const lock = LockService.getScriptLock();
     try {
         lock.waitLock(30000);
     } catch (e) {
-        return jsonResponse({ status: 'error', code: 'busy', message: 'Sistema ocupado. Tente novamente.' }, 503);
+        return jsonResponse_({ status: 'error', code: 'busy', message: 'Sistema ocupado. Tente novamente.' }, 503);
     }
     try {
         if (!body.formalizationId) {
@@ -298,7 +293,7 @@ function handleFormalizationUploadDoc(body) {
         const doc = validarDoc_(body);
         const revision = String(body.revision || 'R0').substring(0, 10);
         const folder = obterPastaDoRegistro_(body.formalizationId, doc.kind === 'response' ? 'respostas' : ('revisao-' + revision.replace(/[^a-zA-Z0-9_-]/g, '_')));
-        const fileName = sanitizeFileName(body.fileName);
+        const fileName = sanitizeFileName_(body.fileName);
         const blob = Utilities.newBlob(doc.decoded.bytes, doc.mimeType, fileName);
         const file = folder.createFile(blob);
         const ss = obterSpreadsheetFormalizacao_();
@@ -309,16 +304,16 @@ function handleFormalizationUploadDoc(body) {
             String(body.formalizationId),
             revision,
             doc.kind,
-            sanitizeField(body.productName || ''),
+            sanitizeField_(body.productName || ''),
             fileName,
             doc.mimeType,
             doc.decoded.bytes.length,
             doc.decoded.sha256,
             file.getId(),
             new Date().toISOString(),
-            sanitizeField(body.link || '')
+            sanitizeField_(body.link || '')
         ]);
-        return jsonResponse({
+        return jsonResponse_({
             status: 'success',
             storageId: file.getId(),
             sha256: doc.decoded.sha256,
@@ -326,14 +321,14 @@ function handleFormalizationUploadDoc(body) {
             fileName: fileName
         });
     } catch (err) {
-        Logger.log('Erro FORMALIZATION_UPLOAD_DOC: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', code: err.code || 'upload_failed', message: 'Erro ao arquivar documento: ' + sanitizeLog(err.message) }, 400);
+        Logger.log('Erro FORMALIZATION_UPLOAD_DOC: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', code: err.code || 'upload_failed', message: 'Erro ao arquivar documento: ' + sanitizeLog_(err.message) }, 400);
     } finally {
         lock.releaseLock();
     }
 }
 
-function handleFormalizationDocGet(body) {
+function handleFormalizationDocGet_(body) {
     try {
         const storageId = String(body.storageId || '');
         if (!storageId) {
@@ -343,16 +338,16 @@ function handleFormalizationDocGet(body) {
         try {
             file = DriveApp.getFileById(storageId);
         } catch (e) {
-            return jsonResponse({ status: 'error', code: 'not_found', message: 'Documento não encontrado.' }, 404);
+            return jsonResponse_({ status: 'error', code: 'not_found', message: 'Documento não encontrado.' }, 404);
         }
         if (!arquivoPertenceARaiz_(file)) {
-            return jsonResponse({ status: 'error', code: 'forbidden', message: 'Documento fora do arquivo central. Acesso negado.' }, 403);
+            return jsonResponse_({ status: 'error', code: 'forbidden', message: 'Documento fora do arquivo central. Acesso negado.' }, 403);
         }
         const size = file.getSize();
         if (size > FORMALIZATION_MAX_DOC_BYTES) {
-            return jsonResponse({ status: 'error', code: 'too_large', message: 'Documento excede o limite de download.' }, 400);
+            return jsonResponse_({ status: 'error', code: 'too_large', message: 'Documento excede o limite de download.' }, 400);
         }
-        return jsonResponse({
+        return jsonResponse_({
             status: 'success',
             name: file.getName(),
             mimeType: file.getMimeType(),
@@ -360,8 +355,8 @@ function handleFormalizationDocGet(body) {
             base64: Utilities.base64Encode(file.getBlob().getBytes())
         });
     } catch (err) {
-        Logger.log('Erro FORMALIZATION_DOC_GET: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', code: 'doc_get_failed', message: 'Erro ao obter documento.' }, 500);
+        Logger.log('Erro FORMALIZATION_DOC_GET: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', code: 'doc_get_failed', message: 'Erro ao obter documento.' }, 500);
     }
 }
 
@@ -381,7 +376,7 @@ function buildMailAttachments_(attachments, formalizationId) {
     if (!Array.isArray(attachments)) return { blobs: blobs, totalBytes: 0 };
     attachments.forEach(function (att, index) {
         if (!att || !att.name) throw new Error('Anexo ' + (index + 1) + ' sem nome.');
-        const fileName = sanitizeFileName(att.name);
+        const fileName = sanitizeFileName_(att.name);
         let bytes = null;
         if (att.storageId) {
             let file;
@@ -440,12 +435,12 @@ function readCommunications_(ss) {
     return { sheet: sheet, rows: readIndexRows_(sheet) };
 }
 
-function handleFormalizationSend(body) {
+function handleFormalizationSend_(body) {
     const lock = LockService.getScriptLock();
     try {
         lock.waitLock(30000);
     } catch (e) {
-        return jsonResponse({ status: 'error', code: 'busy', message: 'Sistema ocupado. Tente novamente.' }, 503);
+        return jsonResponse_({ status: 'error', code: 'busy', message: 'Sistema ocupado. Tente novamente.' }, 503);
     }
     try {
         const recipients = body.recipients || {};
@@ -478,14 +473,14 @@ function handleFormalizationSend(body) {
         if (existing) {
             const storedHash = String(existing.values[7]);
             if (storedHash !== contentHash) {
-                return jsonResponse({
+                return jsonResponse_({
                     status: 'error',
                     code: 'idempotency_conflict',
                     message: 'A chave de envio já existe com conteúdo diferente. Nenhuma mensagem foi reenviada.'
                 }, 409);
             }
             const state = String(existing.values[9]);
-            return jsonResponse({
+            return jsonResponse_({
                 status: 'success',
                 reused: true,
                 communicationState: state,
@@ -534,7 +529,7 @@ function handleFormalizationSend(body) {
             }
             const sentAt = new Date().toISOString();
             comm.sheet.getRange(appendedRowIndex, 10, 1, 3).setValues([['enviado', sentAt, simulated ? 'SIMULADO (transporte de teste)' : '']]);
-            return jsonResponse({
+            return jsonResponse_({
                 status: 'success',
                 communicationState: 'enviado',
                 communicationId: communicationId,
@@ -543,9 +538,9 @@ function handleFormalizationSend(body) {
                 message: simulated ? 'Envio simulado (transporte de teste). Nenhuma mensagem real foi transmitida.' : 'E-mail enviado.'
             });
         } catch (sendErr) {
-            const detail = sanitizeLog(sendErr.message);
+            const detail = sanitizeLog_(sendErr.message);
             comm.sheet.getRange(appendedRowIndex, 10, 1, 3).setValues([['pendente', '', 'Falha apos possivel transmissao: ' + detail]]);
-            return jsonResponse({
+            return jsonResponse_({
                 status: 'error',
                 code: 'send_uncertain',
                 communicationState: 'pendente',
@@ -554,14 +549,14 @@ function handleFormalizationSend(body) {
             }, 500);
         }
     } catch (err) {
-        Logger.log('Erro FORMALIZATION_SEND: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', code: err.code || 'send_failed', message: 'Erro ao preparar o envio: ' + sanitizeLog(err.message) }, 400);
+        Logger.log('Erro FORMALIZATION_SEND: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', code: err.code || 'send_failed', message: 'Erro ao preparar o envio: ' + sanitizeLog_(err.message) }, 400);
     } finally {
         lock.releaseLock();
     }
 }
 
-function handleFormalizationSendStatus(body) {
+function handleFormalizationSendStatus_(body) {
     try {
         const ss = obterSpreadsheetFormalizacao_();
         const comm = readCommunications_(ss);
@@ -572,24 +567,24 @@ function handleFormalizationSendStatus(body) {
             found = findByKey_(comm.rows, 0, String(body.communicationId));
         }
         if (!found) {
-            return jsonResponse({ status: 'error', code: 'not_found', message: 'Comunicação não encontrada.' }, 404);
+            return jsonResponse_({ status: 'error', code: 'not_found', message: 'Comunicação não encontrada.' }, 404);
         }
         const result = commRowToObject_(found.values);
         result.communicationState = result.status;
         result.status = 'success';
-        return jsonResponse(result);
+        return jsonResponse_(result);
     } catch (err) {
-        Logger.log('Erro FORMALIZATION_SEND_STATUS: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', code: 'status_failed', message: 'Erro ao consultar o envio.' }, 500);
+        Logger.log('Erro FORMALIZATION_SEND_STATUS: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', code: 'status_failed', message: 'Erro ao consultar o envio.' }, 500);
     }
 }
 
-function handleFormalizationResponse(body) {
+function handleFormalizationResponse_(body) {
     const lock = LockService.getScriptLock();
     try {
         lock.waitLock(30000);
     } catch (e) {
-        return jsonResponse({ status: 'error', code: 'busy', message: 'Sistema ocupado. Tente novamente.' }, 503);
+        return jsonResponse_({ status: 'error', code: 'busy', message: 'Sistema ocupado. Tente novamente.' }, 503);
     }
     try {
         if (!body.formalizationId) {
@@ -601,14 +596,14 @@ function handleFormalizationResponse(body) {
         if (body.communicationId) {
             const found = findByKey_(comm.rows, 0, String(body.communicationId));
             if (!found) {
-                return jsonResponse({ status: 'error', code: 'invalid_communication', message: 'A comunicação escolhida não existe.' }, 400);
+                return jsonResponse_({ status: 'error', code: 'invalid_communication', message: 'A comunicação escolhida não existe.' }, 400);
             }
             if (String(found.values[1]) !== String(body.formalizationId)) {
-                return jsonResponse({ status: 'error', code: 'invalid_communication', message: 'A comunicação pertence a outra formalização.' }, 400);
+                return jsonResponse_({ status: 'error', code: 'invalid_communication', message: 'A comunicação pertence a outra formalização.' }, 400);
             }
             revision = String(found.values[2] || 'R0');
         }
-        const sender = sanitizeField(body.sender || '').substring(0, 320);
+        const sender = sanitizeField_(body.sender || '').substring(0, 320);
         let receivedAt = '';
         if (body.receivedAt) {
             const parsed = new Date(body.receivedAt);
@@ -638,14 +633,14 @@ function handleFormalizationResponse(body) {
                 return String(row.values[8]).toLowerCase() === doc.decoded.sha256 && String(row.values[3]) === 'response';
             });
             if (duplicate && body.confirmDuplicate !== true) {
-                return jsonResponse({
+                return jsonResponse_({
                     status: 'error',
                     code: 'duplicate_document',
                     message: 'Este arquivo já foi registrado como resposta (hash idêntico). Confirme para registrar mesmo assim.'
                 }, 409);
             }
             const folder = obterPastaDoRegistro_(body.formalizationId, 'respostas');
-            fileName = sanitizeFileName(body.fileName);
+            fileName = sanitizeFileName_(body.fileName);
             const file = folder.createFile(Utilities.newBlob(doc.decoded.bytes, doc.mimeType, fileName));
             storageId = file.getId();
             sha256 = doc.decoded.sha256;
@@ -668,7 +663,7 @@ function handleFormalizationResponse(body) {
         if (!storageId && !content) {
             return jsonError_('Anexe o original (.eml/PDF) ou informe o conteúdo/resumo da resposta.', 'invalid_payload');
         }
-        return jsonResponse({
+        return jsonResponse_({
             status: 'success',
             communicationId: body.communicationId || '',
             revision: revision,
@@ -682,8 +677,8 @@ function handleFormalizationResponse(body) {
             registeredAt: new Date().toISOString()
         });
     } catch (err) {
-        Logger.log('Erro FORMALIZATION_RESPONSE: ' + sanitizeLog(err.message));
-        return jsonResponse({ status: 'error', code: err.code || 'response_failed', message: 'Erro ao registrar a resposta: ' + sanitizeLog(err.message) }, 400);
+        Logger.log('Erro FORMALIZATION_RESPONSE: ' + sanitizeLog_(err.message));
+        return jsonResponse_({ status: 'error', code: err.code || 'response_failed', message: 'Erro ao registrar a resposta: ' + sanitizeLog_(err.message) }, 400);
     } finally {
         lock.releaseLock();
     }

@@ -30,6 +30,18 @@ window.AppCore = (() => {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const body = Object.assign({ action, appId: APP_ID, clientId: getClientId() }, payload);
 
+    if (window.google?.script?.run) {
+      clearTimeout(timer);
+      const result = await new Promise((resolve, reject) => {
+        const deadline = setTimeout(() => reject(new Error('Tempo limite excedido ao contatar o servidor.')), timeoutMs);
+        window.google.script.run
+          .withSuccessHandler(value => { clearTimeout(deadline); resolve(value); })
+          .withFailureHandler(error => { clearTimeout(deadline); reject(error); })
+          .sistemaApi(body);
+      });
+      return unwrapResult(result);
+    }
+
     let response;
     try {
       response = await fetch(SCRIPT_URL, {
@@ -58,11 +70,14 @@ window.AppCore = (() => {
       failure.status = response.status;
       throw failure;
     }
-    if (result.status === 'success') return result;
+    return unwrapResult(result, response.status);
+  }
 
-    const failure = new Error(result.message || `Falha no servidor (HTTP ${response.status}).`);
-    failure.code = result.code || 'BACKEND_ERROR';
-    failure.status = response.status;
+  function unwrapResult(result, status) {
+    if (result?.status === 'success') return result;
+    const failure = new Error(result?.message || 'Falha no servidor.');
+    failure.code = result?.code || 'BACKEND_ERROR';
+    failure.status = status;
     failure.data = result;
     throw failure;
   }

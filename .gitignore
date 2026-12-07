@@ -16,3 +16,8 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Artefatos locais para publicação autenticada
+/apps-script/SistemaTS.html
+/apps-script/DeploymentSettings.gs
+/pta-history/DeploymentSettings.gs
