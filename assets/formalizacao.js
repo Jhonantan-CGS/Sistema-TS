@@ -768,20 +768,6 @@ const ftPdfSafe = value => String(value ?? '')
   .replace(/[“”]/g, '"')
   .replace(/[‘’]/g, "'");
 
-async function ensurePdfLibsForm() {
-  const loadScript = url => new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${url}"]`)) { resolve(); return; }
-    const script = document.createElement('script');
-    script.src = url;
-    script.async = true;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error(`Falha ao carregar ${url}`));
-    document.head.appendChild(script);
-  });
-  if (!window.jspdf?.jsPDF) await loadScript('./assets/vendor/jspdf.umd.min.js');
-  if (!window.jspdf?.jsPDF?.API?.autoTable) await loadScript('./assets/vendor/jspdf.plugin.autotable.min.js');
-}
-
 function ftAutoTable(pdf, y, head, body, options = {}) {
   const pageWidth = pdf.internal.pageSize.getWidth();
   const margin = 14;
@@ -818,7 +804,7 @@ function ftBrandHeader(pdf, record) {
 }
 
 async function buildProcedurePdf(record) {
-  await ensurePdfLibsForm();
+  await window.AppCore.ensurePdfLibraries();
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF('p', 'mm', 'a4');
   const pageWidth = pdf.internal.pageSize.getWidth();

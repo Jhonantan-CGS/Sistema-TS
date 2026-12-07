@@ -24,7 +24,8 @@ Aplicação PWA (HTML/CSS/JS estático + Google Apps Script) para o GRUPO SRF.
 - **Propriedades do Script:**
   - `FORMALIZATION_MAIL_MODE` = vazio (envio real) ou `SIMULATED` (apenas testes)
   - `FORMALIZATION_FOLDER_ID` = pasta raiz privada no Drive
-  - `FORMALIZATION_SS_ID` = planilha central
+  - `FORMALIZATION_SS_ID` = planilha central e destino padrão da aba Dados PTA
+  - `PTA_SS_ID` = planilha exclusiva da PTA, quando configurada
 
 ## Mapeamento commit ↔ deploy ↔ endpoint
 

@@ -67,6 +67,37 @@ window.AppCore = (() => {
     throw failure;
   }
 
+  let pdfLibraries;
+  function ensurePdfLibraries() {
+    if (!pdfLibraries) {
+      pdfLibraries = loadPdfLibraries().catch(error => {
+        pdfLibraries = undefined;
+        throw error;
+      });
+    }
+    return pdfLibraries;
+  }
+
+  async function loadPdfLibraries() {
+    if (!window.jspdf?.jsPDF) await loadScript('./assets/vendor/jspdf.umd.min.js');
+    if (!window.jspdf?.jsPDF) throw new Error('Biblioteca de PDF indisponível.');
+    if (!window.jspdf.jsPDF.API?.autoTable) await loadScript('./assets/vendor/jspdf.plugin.autotable.min.js');
+    if (!window.jspdf.jsPDF.API?.autoTable) throw new Error('Biblioteca de tabelas do PDF indisponível.');
+  }
+
+  function loadScript(url) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url;
+      script.onload = resolve;
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('Falha ao carregar a biblioteca de PDF. Tente novamente.'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+
   /* ---------- Utilitários compartilhados ---------- */
   function escapeHtml(value = '') {
     return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
@@ -119,7 +150,7 @@ window.AppCore = (() => {
   }
 
   return {
-    api,
+    api, ensurePdfLibraries,
     getClientId, endpoint, escapeHtml, sha256Hex, readFileAsBase64, base64ToBytes,
     formatBytes, formatDateTimeBr
   };

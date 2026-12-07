@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1.1';
 const AI_TIMEOUT_MS = 45000;
 
 const checklistItems = [
@@ -421,15 +421,6 @@ const pdfSafe = value => String(value ?? '')
   .replace(/[“”]/g, '"')
   .replace(/[‘’]/g, "'");
 
-async function ensurePdfLibraries() {
-  if (!window.jspdf?.jsPDF) {
-    await loadScript('./assets/vendor/jspdf.umd.min.js');
-  }
-  if (!window.jspdf?.jsPDF?.API?.autoTable) {
-    await loadScript('./assets/vendor/jspdf.plugin.autotable.min.js');
-  }
-}
-
 function pdfDateTime(date, time) {
   if (!date) return '';
   return `${date.split('-').reverse().join('/')}${time ? ` ${time}` : ''}`;
@@ -509,7 +500,7 @@ function drawSignatureBoxes(pdf, startY, entries) {
 }
 
 async function renderPdf() {
-  await ensurePdfLibraries();
+  await window.AppCore.ensurePdfLibraries();
   const validWorkers = getValidWorkers();
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF('p', 'mm', 'a4');

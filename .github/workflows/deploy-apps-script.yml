@@ -165,7 +165,7 @@ jobs:
           cd "$APPS_SCRIPT_DIR"
           clasp create-deployment \
             --deploymentId "$DEPLOYMENT_ID" \
-            --description "Sistema-TS v2.1 - ${GITHUB_SHA::12}" \
+            --description "Sistema-TS v2.1.1 - ${GITHUB_SHA::12}" \
             | tee "../$REPORT_DIR/deployment.txt"
           clasp list-deployments | tee "../$REPORT_DIR/deployments-after.txt"
 
@@ -185,7 +185,7 @@ jobs:
           const fs = require('fs');
           const result = JSON.parse(fs.readFileSync('deployment-report/health.json', 'utf8'));
           if (result.status !== 'success') throw new Error('Endpoint não retornou status success.');
-          if (String(result.version) !== '2.1') throw new Error(`Versão remota inesperada: ${result.version}`);
+          if (String(result.version) !== '2.1.1') throw new Error(`Versão remota inesperada: ${result.version}`);
           if (result.service !== 'PTA NR-35 GRUPO SRF') throw new Error('Serviço remoto inesperado.');
           console.log(`Smoke test OK: ${result.service} v${result.version}; IA configurada: ${Boolean(result.aiConfigured)}`);
           NODE

@@ -11,7 +11,7 @@
    - Logs sanitizados
    ============================================ */
 
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.1.1';
 const APP_NAME = 'PTA NR-35 GRUPO SRF';
 const ALLOWED_ACTIONS = ['SAVE_PDF', 'AI_NR35_RISKS', 'AI_NR35_RESCUE', 'FORMALIZATION_SAVE', 'FORMALIZATION_LIST', 'FORMALIZATION_GET', 'FORMALIZATION_UPLOAD_DOC', 'FORMALIZATION_DOC_GET', 'FORMALIZATION_SEND', 'FORMALIZATION_SEND_STATUS', 'FORMALIZATION_RESPONSE'];
 const MAX_FIELD_LENGTH = 5000;
@@ -150,6 +150,14 @@ function handleSavePdf(body) {
             }
         }
 
+        const props = PropertiesService.getScriptProperties();
+        const spreadsheetId = props.getProperty('PTA_SS_ID') || props.getProperty('FORMALIZATION_SS_ID');
+        if (!spreadsheetId) {
+            return jsonResponse({ status: 'error', message: 'Planilha da PTA não configurada.' }, 500);
+        }
+        const ss = SpreadsheetApp.openById(spreadsheetId);
+        const sheet = ss.getSheetByName('Dados PTA') || ss.insertSheet('Dados PTA');
+
         const folder = getOrCreateFolder_('GRUPO SRF - PTA NR-35');
         const pdfData = body.pdfBase64.split(',')[1] || body.pdfBase64;
         const blob = Utilities.newBlob(
@@ -160,38 +168,29 @@ function handleSavePdf(body) {
         const file = folder.createFile(blob);
         const fileUrl = file.getUrl();
 
-        const ss = SpreadsheetApp.getActiveSpreadsheet();
-        const sheet = ss.getSheetByName('Dados PTA') || ss.insertSheet('Dados PTA');
-
-        const lock2 = LockService.getScriptLock();
-        try {
-            lock2.waitLock(10000);
-            const row = [
-                new Date(),
-                body.emissao || '',
-                body.termino || '',
-                body.maoObra || '',
-                body.qtdTrabalhadores || 0,
-                body.nomesEquipe || '',
-                body.local || '',
-                body.altura || '',
-                body.tarefa || '',
-                body.clima || '',
-                body.epis || '',
-                body.epcs || '',
-                body.riscos || '',
-                body.resgate || '',
-                body.emissor || '',
-                body.supervisor || '',
-                body.checklist || '',
-                body.fileName || '',
-                fileUrl,
-                APP_VERSION
-            ];
-            sheet.appendRow(row);
-        } finally {
-            lock2.releaseLock();
-        }
+        const row = [
+            new Date(),
+            body.emissao || '',
+            body.termino || '',
+            body.maoObra || '',
+            body.qtdTrabalhadores || 0,
+            body.nomesEquipe || '',
+            body.local || '',
+            body.altura || '',
+            body.tarefa || '',
+            body.clima || '',
+            body.epis || '',
+            body.epcs || '',
+            body.riscos || '',
+            body.resgate || '',
+            body.emissor || '',
+            body.supervisor || '',
+            body.checklist || '',
+            body.fileName || '',
+            fileUrl,
+            APP_VERSION
+        ];
+        sheet.appendRow(row);
 
         return jsonResponse({
             status: 'success',
